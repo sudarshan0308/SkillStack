@@ -130,7 +130,7 @@ const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
       {/* Stats Section */}
       <div className="bg-white py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-3 gap-8 text-center">
+          <div className="grid sm:grid-cols-3 gap-8 text-center">
             <div>
               <div className="text-4xl font-bold text-blue-600 mb-2">
                 <AnimatedCounter end={50} suffix="K+" />
@@ -256,7 +256,7 @@ const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
               </div>
               <h3 className="font-semibold text-gray-900 mb-2">Live Chat</h3>
               <p className="text-gray-600 text-sm mb-3">Instant answers to your questions</p>
-              <button className="text-purple-600 hover:text-purple-700 font-medium">
+              <button className="text-purple-600 hover:text-purple-700 font-medium" disabled title="Live chat is coming soon">
                 Coming Soon
               </button>
             </div>
@@ -267,7 +267,7 @@ const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
               </div>
               <h3 className="font-semibold text-gray-900 mb-2">Knowledge Base</h3>
               <p className="text-gray-600 text-sm mb-3">Find answers in our documentation</p>
-              <button className="text-green-600 hover:text-green-700 font-medium">
+              <button className="text-green-600 hover:text-green-700 font-medium" disabled title="Knowledge base is coming soon">
                 Coming Soon
               </button>
             </div>

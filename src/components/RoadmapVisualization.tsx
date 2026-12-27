@@ -1,38 +1,49 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { UserProfile } from '../App';
-import { generatePersonalizedRoadmap } from './RoadmapGenerator';
+import {
+  generatePersonalizedRoadmap,
+  type LearningModule,
+  type LearningModuleStatus
+} from './RoadmapGenerator';
 import { CheckCircle, Circle, Clock, Star, BookOpen, ExternalLink } from 'lucide-react';
 
 interface RoadmapVisualizationProps {
   userProfile: UserProfile;
+  modules?: LearningModule[];
+  onModuleStart?: (moduleId: string) => void;
+  onModuleComplete?: (moduleId: string) => void;
 }
 
-interface LearningModule {
-  id: string;
-  title: string;
-  description: string;
-  duration: string;
-  difficulty: 'beginner' | 'intermediate' | 'advanced';
-  status: 'completed' | 'in-progress' | 'upcoming';
-  skills: string[];
-  resources: Array<{
-    title: string;
-    type: 'course' | 'book' | 'project' | 'documentation';
-    url: string;
-  }>;
-}
-
-const RoadmapVisualization: React.FC<RoadmapVisualizationProps> = ({ userProfile }) => {
-  const [selectedModule, setSelectedModule] = useState<LearningModule | null>(null);
+const RoadmapVisualization: React.FC<RoadmapVisualizationProps> = ({
+  userProfile,
+  modules: providedModules,
+  onModuleStart,
+  onModuleComplete
+}) => {
+  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
 
   // Generate AI-powered learning modules based on user profile
-  const generateRoadmapModules = (): LearningModule[] => {
-    return generatePersonalizedRoadmap(userProfile);
+  const generatedModules: LearningModule[] = useMemo(
+    () => generatePersonalizedRoadmap(userProfile),
+    [userProfile]
+  );
+
+  const modules = providedModules ?? generatedModules;
+
+  const selectedModule = modules.find(module => module.id === selectedModuleId) ?? null;
+
+  const completedCount = modules.filter(module => module.status === 'completed').length;
+  const progressPercent = modules.length > 0 ? Math.round((completedCount / modules.length) * 100) : 0;
+
+  const handleStartModule = (moduleId: string) => {
+    onModuleStart?.(moduleId);
   };
 
-  const modules = generateRoadmapModules();
+  const handleCompleteModule = (moduleId: string) => {
+    onModuleComplete?.(moduleId);
+  };
 
-  const getStatusIcon = (status: string) => {
+  const getStatusIcon = (status: LearningModuleStatus) => {
     switch (status) {
       case 'completed':
         return <CheckCircle className="w-6 h-6 text-green-500" />;
@@ -72,7 +83,7 @@ const RoadmapVisualization: React.FC<RoadmapVisualizationProps> = ({ userProfile
   };
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-gray-900 mb-2">
           Your Personalized Learning Roadmap
@@ -80,8 +91,35 @@ const RoadmapVisualization: React.FC<RoadmapVisualizationProps> = ({ userProfile
         <p className="text-gray-600">
           AI-generated path from {userProfile.currentRole} to {userProfile.targetRole}
         </p>
+        {modules.length > 0 && (
+          <div className="mt-4 max-w-md">
+            <div className="flex items-center justify-between text-sm text-gray-600 mb-1">
+              <span>
+                {completedCount} of {modules.length} modules completed
+              </span>
+              <span>{progressPercent}%</span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2">
+              <div
+                className="bg-gradient-to-r from-blue-600 to-purple-600 h-2 rounded-full transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              ></div>
+            </div>
+          </div>
+        )}
       </div>
 
+      {modules.length === 0 ? (
+        <div className="text-center py-12 bg-gray-50 rounded-lg">
+          <BookOpen className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-gray-900 mb-2">
+            No modules generated yet
+          </h3>
+          <p className="text-gray-500">
+            Try adding more skills or interests in the assessment to get a tailored roadmap.
+          </p>
+        </div>
+      ) : (
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Roadmap Timeline */}
         <div className="lg:col-span-2">
@@ -89,7 +127,7 @@ const RoadmapVisualization: React.FC<RoadmapVisualizationProps> = ({ userProfile
             {/* Timeline line */}
             <div className="absolute left-8 top-12 bottom-0 w-0.5 bg-gray-200"></div>
             
-            {modules.map((module, index) => (
+            {modules.map((module) => (
               <div key={module.id} className="relative flex items-start space-x-4 pb-8">
                 {/* Timeline node */}
                 <div className="relative z-10 flex-shrink-0">
@@ -101,7 +139,7 @@ const RoadmapVisualization: React.FC<RoadmapVisualizationProps> = ({ userProfile
                   className={`flex-1 bg-gray-50 rounded-lg p-6 cursor-pointer transition-all hover:shadow-md ${
                     selectedModule?.id === module.id ? 'ring-2 ring-blue-500' : ''
                   }`}
-                  onClick={() => setSelectedModule(module)}
+                  onClick={() => setSelectedModuleId(module.id)}
                 >
                   <div className="flex items-start justify-between mb-3">
                     <div>
@@ -168,6 +206,8 @@ const RoadmapVisualization: React.FC<RoadmapVisualizationProps> = ({ userProfile
                     <a
                       key={index}
                       href={resource.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="flex items-center justify-between p-3 bg-white rounded-lg border border-gray-200 hover:border-blue-300 transition-colors"
                     >
                       <div className="flex items-center space-x-3">
@@ -185,20 +225,25 @@ const RoadmapVisualization: React.FC<RoadmapVisualizationProps> = ({ userProfile
               
               {selectedModule.status === 'upcoming' && (
                 <button 
-                  onClick={() => alert('Module started! In a real app, this would begin the learning module.')}
+                  onClick={() => handleStartModule(selectedModule.id)}
                   className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 transition-colors"
                 >
                   Start Module
                 </button>
               )}
-              
+
               {selectedModule.status === 'in-progress' && (
-                <button 
-                  onClick={() => alert('Continuing module! In a real app, this would resume your progress.')}
-                  className="w-full bg-green-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-green-700 transition-colors"
-                >
-                  Continue Learning
-                </button>
+                <div className="space-y-2">
+                  <button
+                    onClick={() => handleCompleteModule(selectedModule.id)}
+                    className="w-full bg-green-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-green-700 transition-colors"
+                  >
+                    Mark Module Complete
+                  </button>
+                  <p className="text-xs text-gray-500 text-center">
+                    Resume the resources above, then mark this module complete to update your progress.
+                  </p>
+                </div>
               )}
             </div>
           ) : (
@@ -214,6 +259,7 @@ const RoadmapVisualization: React.FC<RoadmapVisualizationProps> = ({ userProfile
           )}
         </div>
       </div>
+      )}
     </div>
   );
 };

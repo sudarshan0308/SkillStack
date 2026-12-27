@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ChevronRight, ChevronLeft, User, Target, Code, Lightbulb } from 'lucide-react';
 import { UserProfile } from '../App';
 
@@ -8,6 +8,8 @@ interface SkillAssessmentProps {
 
 const SkillAssessment: React.FC<SkillAssessmentProps> = ({ onComplete }) => {
   const [currentStep, setCurrentStep] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitTimer = useRef<number | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     currentRole: '',
@@ -81,13 +83,26 @@ const SkillAssessment: React.FC<SkillAssessmentProps> = ({ onComplete }) => {
     }));
   };
 
+  React.useEffect(() => {
+    return () => {
+      if (submitTimer.current !== null) window.clearTimeout(submitTimer.current);
+    };
+  }, []);
+
   const handleNext = () => {
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1);
-    } else {
+    } else if (!isSubmitting) {
       // Add a small delay to show completion before navigating
-      setTimeout(() => {
-        onComplete(formData);
+      setIsSubmitting(true);
+      submitTimer.current = window.setTimeout(() => {
+        submitTimer.current = null;
+        onComplete({
+          ...formData,
+          name: formData.name.trim(),
+          currentRole: formData.currentRole.trim(),
+          targetRole: formData.targetRole.trim()
+        });
       }, 500);
     }
   };
@@ -325,14 +340,20 @@ const SkillAssessment: React.FC<SkillAssessmentProps> = ({ onComplete }) => {
 
           <button
             onClick={handleNext}
-            disabled={!isStepValid()}
+            disabled={!isStepValid() || isSubmitting}
             className={`flex items-center space-x-2 px-6 py-3 rounded-lg font-medium transition-all ${
-              isStepValid()
+              isStepValid() && !isSubmitting
                 ? 'bg-blue-600 text-white hover:bg-blue-700'
                 : 'bg-gray-200 text-gray-400 cursor-not-allowed'
             }`}
           >
-            <span>{currentStep === steps.length - 1 ? 'Generate Roadmap' : 'Next'}</span>
+            <span>
+              {isSubmitting
+                ? 'Generating...'
+                : currentStep === steps.length - 1
+                  ? 'Generate Roadmap'
+                  : 'Next'}
+            </span>
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>

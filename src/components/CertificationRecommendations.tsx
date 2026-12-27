@@ -20,12 +20,16 @@ interface Certification {
   prerequisites: string[];
   category: string;
   logo: string;
+  url: string;
 }
 
 const CertificationRecommendations: React.FC<CertificationRecommendationsProps> = ({ userProfile }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
+  const [selectedRating, setSelectedRating] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'relevance' | 'rating' | 'difficulty'>('relevance');
   const [selectedCert, setSelectedCert] = useState<Certification | null>(null);
+  const [startedCertId, setStartedCertId] = useState<string | null>(null);
 
   // Generate dynamic certifications based on user profile
   const generateRelevantCertifications = (): Certification[] => {
@@ -51,7 +55,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['Unity 3D', 'C#', 'Game Development', '3D Modeling'],
         prerequisites: ['Basic programming knowledge', 'Unity fundamentals'],
         category: 'Game Development',
-        logo: '🎮'
+        logo: '🎮',
+        url: 'https://unity.com/products/unity-certifications'
       });
       
       baseCertifications.push({
@@ -67,7 +72,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['Unreal Engine', 'Blueprint', 'C++', 'Game Design'],
         prerequisites: ['Programming experience', 'Game development basics'],
         category: 'Game Development',
-        logo: '🎯'
+        logo: '🎯',
+        url: 'https://www.unrealengine.com/en-US/learning/certification'
       });
     }
     
@@ -91,7 +97,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['React', 'JavaScript', 'JSX', 'Component Architecture'],
         prerequisites: ['JavaScript fundamentals', 'HTML/CSS knowledge'],
         category: 'Frontend',
-        logo: '⚛️'
+        logo: '⚛️',
+        url: 'https://www.coursera.org/professional-certificates/meta-front-end-developer'
       });
     }
     
@@ -115,7 +122,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['Node.js', 'Express', 'REST APIs', 'Async Programming'],
         prerequisites: ['JavaScript proficiency', 'Basic server concepts'],
         category: 'Backend',
-        logo: '🟢'
+        logo: '🟢',
+        url: 'https://openjsf.org/certification/'
       });
     }
     
@@ -140,7 +148,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['AWS', 'Cloud Computing', 'Serverless', 'DevOps'],
         prerequisites: ['Basic AWS knowledge', '1+ year development experience'],
         category: 'Cloud',
-        logo: '☁️'
+        logo: '☁️',
+        url: 'https://aws.amazon.com/certification/certified-developer-associate/'
       });
     }
     
@@ -166,7 +175,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['TensorFlow', 'Python', 'Machine Learning', 'Neural Networks'],
         prerequisites: ['Python programming', 'Basic ML concepts'],
         category: 'AI/ML',
-        logo: '🤖'
+        logo: '🤖',
+        url: 'https://www.tensorflow.org/certificate'
       });
     }
     
@@ -189,7 +199,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['Flutter', 'Dart', 'Mobile Development', 'Cross-platform'],
         prerequisites: ['Programming fundamentals', 'Mobile app concepts'],
         category: 'Mobile',
-        logo: '📱'
+        logo: '📱',
+        url: 'https://developers.google.com/learn/certification/flutter-developer'
       });
     }
     
@@ -212,7 +223,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['Cybersecurity', 'Risk Management', 'Security Architecture', 'Incident Response'],
         prerequisites: ['5+ years security experience', 'Security fundamentals'],
         category: 'Cybersecurity',
-        logo: '🔒'
+        logo: '🔒',
+        url: 'https://www.isc2.org/certifications/cissp'
       });
     }
     
@@ -232,7 +244,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['MongoDB', 'NoSQL', 'Database Design', 'Aggregation'],
         prerequisites: ['Basic database knowledge', 'Programming experience'],
         category: 'Database',
-        logo: '🍃'
+        logo: '🍃',
+        url: 'https://learn.mongodb.com/certification'
       });
     }
     
@@ -251,7 +264,8 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
         skills: ['Programming', 'Software Design', 'Testing', 'Documentation'],
         prerequisites: ['Basic programming knowledge'],
         category: 'General',
-        logo: '💻'
+        logo: '💻',
+        url: 'https://www.computer.org/education/certifications'
       });
     }
     
@@ -327,17 +341,23 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
 
   const categories = ['all', ...new Set(updatedCertifications.map(cert => cert.category))];
 
+  // Make sure the currently selected category still exists for this profile
+  const activeCategory = categories.includes(selectedCategory) ? selectedCategory : 'all';
+
   const filteredAndSortedCertifications = updatedCertifications
-    .filter(cert => selectedCategory === 'all' || cert.category === selectedCategory)
+    .filter(cert => activeCategory === 'all' || cert.category === activeCategory)
+    .filter(cert => selectedDifficulty === 'all' || cert.difficulty === selectedDifficulty)
+    .filter(cert => selectedRating === 'all' || cert.rating >= Number(selectedRating))
     .sort((a, b) => {
       switch (sortBy) {
         case 'relevance':
           return b.relevanceScore - a.relevanceScore;
         case 'rating':
           return b.rating - a.rating;
-        case 'difficulty':
+        case 'difficulty': {
           const difficultyOrder = { beginner: 1, intermediate: 2, advanced: 3 };
           return difficultyOrder[a.difficulty] - difficultyOrder[b.difficulty];
+        }
         default:
           return 0;
       }
@@ -362,8 +382,21 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
     return 'text-gray-600';
   };
 
+  const recommendedPath = [...updatedCertifications]
+    .sort((a, b) => b.relevanceScore - a.relevanceScore)
+    .slice(0, 3);
+
+  const pathDescription = (() => {
+    if (recommendedPath.length === 0) return '';
+    const names = recommendedPath.map(cert => cert.title);
+    if (names.length === 1) return `Based on your profile, we recommend starting with ${names[0]}.`;
+    const last = names[names.length - 1];
+    const rest = names.slice(0, -1).join(', ');
+    return `Based on your profile, we recommend starting with ${rest}, followed by ${last} to build a strong foundation for your goals.`;
+  })();
+
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-gray-900 mb-2">
           Recommended Certifications
@@ -374,12 +407,12 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4 mb-8 p-4 bg-gray-50 rounded-lg">
+      <div className="flex flex-col sm:flex-row flex-wrap gap-4 mb-8 p-4 bg-gray-50 rounded-lg">
         <div className="flex items-center space-x-2">
           <Filter className="w-4 h-4 text-gray-500" />
           <span className="text-sm font-medium text-gray-700">Category:</span>
           <select
-            value={selectedCategory}
+            value={activeCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="border border-gray-300 rounded-lg px-3 py-1 text-sm"
           >
@@ -388,6 +421,33 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
                 {category === 'all' ? 'All Categories' : category}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div className="flex items-center space-x-2">
+          <span className="text-sm font-medium text-gray-700">Difficulty:</span>
+          <select
+            value={selectedDifficulty}
+            onChange={(e) => setSelectedDifficulty(e.target.value)}
+            className="border border-gray-300 rounded-lg px-3 py-1 text-sm"
+          >
+            <option value="all">All Levels</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select>
+        </div>
+
+        <div className="flex items-center space-x-2">
+          <span className="text-sm font-medium text-gray-700">Rating:</span>
+          <select
+            value={selectedRating}
+            onChange={(e) => setSelectedRating(e.target.value)}
+            className="border border-gray-300 rounded-lg px-3 py-1 text-sm"
+          >
+            <option value="all">Any Rating</option>
+            <option value="4.5">4.5+</option>
+            <option value="4">4.0+</option>
           </select>
         </div>
 
@@ -406,6 +466,27 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
       </div>
 
       {/* Certifications Grid */}
+      {filteredAndSortedCertifications.length === 0 ? (
+        <div className="text-center py-12 bg-gray-50 rounded-lg border border-gray-200">
+          <Award className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-gray-900 mb-2">
+            No certifications match these filters
+          </h3>
+          <p className="text-gray-500 mb-4">
+            Try widening the category, difficulty, or rating filters.
+          </p>
+          <button
+            onClick={() => {
+              setSelectedCategory('all');
+              setSelectedDifficulty('all');
+              setSelectedRating('all');
+            }}
+            className="bg-blue-600 text-white py-2 px-6 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+          >
+            Reset Filters
+          </button>
+        </div>
+      ) : (
       <div className="grid md:grid-cols-2 gap-6">
         {filteredAndSortedCertifications.map((cert) => (
           <div key={cert.id} className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow">
@@ -453,6 +534,12 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
               </div>
             </div>
 
+            {startedCertId === cert.id && (
+              <p className="text-sm text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 mb-4">
+                Learning path started. Open your roadmap modules to begin building the skills for this certification.
+              </p>
+            )}
+
             <div className="mb-4">
               <h4 className="text-sm font-medium text-gray-900 mb-2">Skills Covered:</h4>
               <div className="flex flex-wrap gap-2">
@@ -480,7 +567,13 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
             </div>
 
             <div className="flex space-x-3">
-              <button className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-blue-700 transition-colors">
+              <button
+                onClick={() => {
+                  setStartedCertId(cert.id);
+                  setSelectedCert(null);
+                }}
+                className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+              >
                 Start Learning Path
               </button>
               <button 
@@ -494,6 +587,7 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
           </div>
         ))}
       </div>
+      )}
 
       {/* Learning Path Recommendation */}
       <div className="mt-12 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg p-6 border border-blue-200">
@@ -506,11 +600,16 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
               Recommended Certification Path
             </h3>
             <p className="text-gray-600 mb-4">
-              Based on your profile, we recommend starting with React Developer Certification, 
-              followed by AWS Developer Associate, and then MongoDB Certified Developer to build 
-              a strong full-stack foundation.
+              {pathDescription}
             </p>
-            <button className="bg-blue-600 text-white py-2 px-6 rounded-lg font-medium hover:bg-blue-700 transition-colors">
+            <button
+              onClick={() => {
+                setSelectedCategory('all');
+                setSortBy('relevance');
+                setSelectedCert(recommendedPath[0] ?? null);
+              }}
+              className="bg-blue-600 text-white py-2 px-6 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+            >
               View Complete Path
             </button>
           </div>
@@ -583,9 +682,23 @@ const CertificationRecommendations: React.FC<CertificationRecommendationsProps> 
                 </div>
                 
                 <div className="flex space-x-3 pt-4">
-                  <button className="flex-1 bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 transition-colors">
+                  <button
+                    onClick={() => {
+                      setStartedCertId(selectedCert.id);
+                      setSelectedCert(null);
+                    }}
+                    className="flex-1 bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                  >
                     Start Learning Path
                   </button>
+                  <a
+                    href={selectedCert.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:border-gray-400 transition-colors"
+                  >
+                    Visit Provider
+                  </a>
                   <button 
                     onClick={() => setSelectedCert(null)}
                     className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:border-gray-400 transition-colors"

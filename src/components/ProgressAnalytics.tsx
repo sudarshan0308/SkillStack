@@ -1,45 +1,115 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { UserProfile } from '../App';
+import { generatePersonalizedRoadmap, type LearningModule } from './RoadmapGenerator';
 import { TrendingUp, Target, Calendar, Trophy, BookOpen, Clock } from 'lucide-react';
 
 interface ProgressAnalyticsProps {
   userProfile: UserProfile;
+  modules?: LearningModule[];
 }
 
-const ProgressAnalytics: React.FC<ProgressAnalyticsProps> = ({ userProfile }) => {
-  // Generate realistic progress data based on user profile
-  const generateProgressData = () => {
-    const baseProgress = userProfile.experience === 'beginner' ? 15 : 
-                        userProfile.experience === 'intermediate' ? 35 : 
-                        userProfile.experience === 'advanced' ? 55 : 75;
-    
-    const skillProgress = userProfile.skills.map(skill => ({
-      skill,
-      current: Math.min(baseProgress + Math.random() * 30, 95),
-      target: Math.min(baseProgress + 40 + Math.random() * 20, 100),
-      growth: Math.floor(Math.random() * 40) + 10
-    }));
-    
+const ProgressAnalytics: React.FC<ProgressAnalyticsProps> = ({ userProfile, modules }) => {
+  const progressData = useMemo(() => {
+    const roadmapModules = modules ?? generatePersonalizedRoadmap(userProfile);
+    const totalModules = roadmapModules.length;
+    const completedModulesCount = roadmapModules.filter(module => module.status === 'completed').length;
+    const inProgressCount = roadmapModules.filter(module => module.status === 'in-progress').length;
+
+    const baseProgress =
+      totalModules > 0
+        ? Math.round(((completedModulesCount + inProgressCount * 0.5) / totalModules) * 100)
+        : 0;
+
+    const current = Math.min(baseProgress, 100);
+
+    const learnedSkills = roadmapModules
+      .filter(module => module.status !== 'upcoming')
+      .flatMap(module => module.skills);
+
+    const completedModuleTitles = roadmapModules
+      .filter(module => module.status === 'completed')
+      .map(module => module.title);
+
+    const skillGrowth = [...new Set([...learnedSkills, ...userProfile.skills])]
+      .slice(0, 5)
+      .map(skill => {
+        const isLearned = learnedSkills.some(learned => learned.toLowerCase() === skill.toLowerCase());
+        const isTarget = roadmapModules.some(module =>
+          module.status !== 'completed' && module.skills.some(s => s.toLowerCase() === skill.toLowerCase())
+        );
+        const currentScore = isLearned ? Math.min(Math.max(baseProgress, 60), 95) : current;
+        const targetScore = Math.min(
+          Math.max(currentScore + (isTarget || isLearned ? 25 : 10), 0),
+          100
+        );
+        return {
+          skill,
+          current: currentScore,
+          target: targetScore,
+          growth: Math.max(targetScore - currentScore, 5)
+        };
+      });
+
+    const hoursThisWeek = Math.min(completedModulesCount * 6 + inProgressCount * 3, 20);
+    const targetHours = 15;
+    const weeklyProgress = [
+      { week: 'Week 1', hours: Math.min(completedModulesCount * 4, 12), completed: Math.min(completedModulesCount, 1) },
+      { week: 'Week 2', hours: Math.min(4 + completedModulesCount * 4, 14), completed: Math.min(completedModulesCount, 2) },
+      { week: 'Week 3', hours: Math.min(8 + completedModulesCount * 4, 16), completed: Math.min(completedModulesCount, 3) },
+      { week: 'Week 4', hours: Math.min(10 + completedModulesCount * 4, 18), completed: Math.min(completedModulesCount, 4) },
+      { week: 'Week 5', hours: Math.min(12 + completedModulesCount * 4, 20), completed: Math.min(completedModulesCount, 5) },
+      { week: 'This Week', hours: hoursThisWeek, completed: Math.min(completedModulesCount, 6) }
+    ];
+
+    const insights: string[] = [];
+    if (totalModules === 0) {
+      insights.push('Complete the skill assessment to generate a personalized roadmap and start tracking progress.');
+    } else if (completedModulesCount === 0) {
+      insights.push(
+        `Start with the first module: ${roadmapModules[0].title}. It takes ${roadmapModules[0].duration}.`
+      );
+    } else if (completedModulesCount === totalModules) {
+      insights.push(
+        'You have completed every module in this roadmap. Re-take the assessment or add new goals to keep growing.'
+      );
+    } else {
+      const nextModule = roadmapModules.find(module => module.status === 'upcoming');
+      insights.push(
+        `You are ${baseProgress}% through your ${totalModules}-module roadmap. ` +
+          `${completedModulesCount} completed, ${totalModules - completedModulesCount} to go.`
+      );
+      if (nextModule) {
+        insights.push(
+          `Next up: ${nextModule.title} (${nextModule.difficulty}, ${nextModule.duration}).`
+        );
+      }
+    }
+
+    if (completedModuleTitles.length > 0) {
+      insights.push(`Recently completed: ${completedModuleTitles.slice(0, 3).join(', ')}.`);
+    }
+
+    if (hoursThisWeek < targetHours) {
+      insights.push(
+        `You are ${targetHours - hoursThisWeek}h away from your weekly goal of ${targetHours}h.`
+      );
+    } else {
+      insights.push('You have hit your weekly study goal. Nice work!');
+    }
+
     return {
       overallProgress: baseProgress,
-      completedModules: Math.floor(baseProgress / 20),
-      totalModules: 12,
-      studyStreak: Math.floor(Math.random() * 14) + 1,
-      hoursThisWeek: Math.floor(Math.random() * 20) + 5,
-      targetHours: 15,
-      skillGrowth: skillProgress.slice(0, 5),
-      weeklyProgress: [
-        { week: 'Week 1', hours: 8, completed: 1 },
-        { week: 'Week 2', hours: 12, completed: 2 },
-        { week: 'Week 3', hours: 15, completed: 1 },
-        { week: 'Week 4', hours: 10, completed: 3 },
-        { week: 'Week 5', hours: 18, completed: 2 },
-        { week: 'This Week', hours: Math.floor(Math.random() * 20) + 5, completed: 1 }
-      ]
+      completedModules: completedModulesCount,
+      totalModules,
+      studyStreak: Math.min(completedModulesCount * 2 + inProgressCount, 30),
+      hoursThisWeek,
+      targetHours,
+      skillGrowth,
+      weeklyProgress,
+      insights,
+      completedModuleTitles
     };
-  };
-
-  const progressData = generateProgressData();
+  }, [userProfile, modules]);
 
   const getSkillColor = (growth: number) => {
     if (growth >= 30) return 'text-green-600';
@@ -55,7 +125,7 @@ const ProgressAnalytics: React.FC<ProgressAnalyticsProps> = ({ userProfile }) =>
   };
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-gray-900 mb-2">
           Progress Analytics
@@ -66,7 +136,7 @@ const ProgressAnalytics: React.FC<ProgressAnalyticsProps> = ({ userProfile }) =>
       </div>
 
       {/* Key Metrics */}
-      <div className="grid md:grid-cols-4 gap-6 mb-8">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg p-6 text-white">
           <div className="flex items-center justify-between mb-4">
             <TrendingUp className="w-8 h-8" />
@@ -198,6 +268,23 @@ const ProgressAnalytics: React.FC<ProgressAnalyticsProps> = ({ userProfile }) =>
       </div>
 
       {/* Achievements */}
+      {/* Personalized Insights */}
+      <div className="mt-8 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg p-6 border border-blue-200">
+        <h3 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">
+          <Target className="w-5 h-5 mr-2 text-blue-600" />
+          Personalized Insights
+        </h3>
+        <ul className="space-y-2">
+          {progressData.insights.map((insight, index) => (
+            <li key={index} className="flex items-start space-x-2 text-gray-700">
+              <span className="w-1.5 h-1.5 bg-blue-600 rounded-full mt-2 flex-shrink-0"></span>
+              <span>{insight}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Achievements */}
       <div className="mt-8 bg-gradient-to-r from-yellow-50 to-orange-50 rounded-lg p-6 border border-yellow-200">
         <h3 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">
           <Trophy className="w-5 h-5 mr-2 text-yellow-600" />
@@ -208,8 +295,12 @@ const ProgressAnalytics: React.FC<ProgressAnalyticsProps> = ({ userProfile }) =>
           <div className="flex items-center space-x-3 p-3 bg-white rounded-lg border border-yellow-200">
             <div className="text-2xl">🏆</div>
             <div>
-              <div className="font-medium text-gray-900">Week Warrior</div>
-              <div className="text-sm text-gray-600">7-day study streak</div>
+              <div className="font-medium text-gray-900">Getting Started</div>
+              <div className="text-sm text-gray-600">
+                {progressData.completedModules > 0
+                  ? `${progressData.studyStreak}-day study streak`
+                  : 'Complete your first module to start your streak'}
+              </div>
             </div>
           </div>
           
@@ -217,7 +308,11 @@ const ProgressAnalytics: React.FC<ProgressAnalyticsProps> = ({ userProfile }) =>
             <div className="text-2xl">🎯</div>
             <div>
               <div className="font-medium text-gray-900">Skill Booster</div>
-              <div className="text-sm text-gray-600">25% React improvement</div>
+              <div className="text-sm text-gray-600">
+                {progressData.skillGrowth[0]
+                  ? `${progressData.skillGrowth[0].growth}% ${progressData.skillGrowth[0].skill} improvement`
+                  : 'Select skills to track your growth'}
+              </div>
             </div>
           </div>
           
@@ -225,7 +320,9 @@ const ProgressAnalytics: React.FC<ProgressAnalyticsProps> = ({ userProfile }) =>
             <div className="text-2xl">📚</div>
             <div>
               <div className="font-medium text-gray-900">Module Master</div>
-              <div className="text-sm text-gray-600">Completed 4 modules</div>
+              <div className="text-sm text-gray-600">
+                Completed {progressData.completedModules} of {progressData.totalModules} modules
+              </div>
             </div>
           </div>
         </div>

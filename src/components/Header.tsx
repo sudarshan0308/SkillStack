@@ -23,6 +23,7 @@ const Header: React.FC<HeaderProps> = ({ onBackToHome, showBackButton }) => {
               <button
                 onClick={onBackToHome}
                 className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                aria-label="Back to home"
               >
                 <ArrowLeft className="w-5 h-5 text-gray-600" />
               </button>
@@ -38,7 +39,7 @@ const Header: React.FC<HeaderProps> = ({ onBackToHome, showBackButton }) => {
           </div>
           
           {!showBackButton && (
-            <nav className="hidden md:flex space-x-8">
+            <nav className="hidden md:flex space-x-8" aria-label="Main navigation">
               <button 
                 onClick={() => scrollToSection('features')} 
                 className="text-gray-600 hover:text-blue-600 transition-colors"

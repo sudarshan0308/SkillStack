@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { UserProfile } from '../App';
 import RoadmapVisualization from './RoadmapVisualization';
 import CertificationRecommendations from './CertificationRecommendations';
 import ProgressAnalytics from './ProgressAnalytics';
+import { generatePersonalizedRoadmap } from './RoadmapGenerator';
 import { User, MapPin, Award, TrendingUp } from 'lucide-react';
 
 interface DashboardProps {
@@ -12,6 +13,8 @@ interface DashboardProps {
 const Dashboard: React.FC<DashboardProps> = ({ userProfile }) => {
   const [activeTab, setActiveTab] = useState<'roadmap' | 'certifications' | 'progress'>('roadmap');
   const [isGenerating, setIsGenerating] = useState(true);
+  const [activeModuleId, setActiveModuleId] = useState<string | null>(null);
+  const [completedModuleIds, setCompletedModuleIds] = useState<string[]>([]);
 
   useEffect(() => {
     // Simulate AI roadmap generation
@@ -21,6 +24,40 @@ const Dashboard: React.FC<DashboardProps> = ({ userProfile }) => {
 
     return () => clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    setActiveModuleId(null);
+    setCompletedModuleIds([]);
+  }, [userProfile]);
+
+  const baseRoadmap = useMemo(() => generatePersonalizedRoadmap(userProfile), [userProfile]);
+
+  const roadmap = useMemo(() => {
+    const completed = new Set(completedModuleIds);
+    const hasExplicitActive = activeModuleId !== null;
+    return baseRoadmap.map(module => {
+      if (completed.has(module.id)) {
+        return { ...module, status: 'completed' as const };
+      }
+      if (hasExplicitActive && module.id === activeModuleId) {
+        return { ...module, status: 'in-progress' as const };
+      }
+      if (hasExplicitActive && module.status === 'in-progress') {
+        return { ...module, status: 'upcoming' as const };
+      }
+      return module;
+    });
+  }, [baseRoadmap, activeModuleId, completedModuleIds]);
+
+  const handleModuleStart = (moduleId: string) => {
+    setCompletedModuleIds(prev => prev.filter(id => id !== moduleId));
+    setActiveModuleId(moduleId);
+  };
+
+  const handleModuleComplete = (moduleId: string) => {
+    setCompletedModuleIds(prev => (prev.includes(moduleId) ? prev : [...prev, moduleId]));
+    setActiveModuleId(prev => (prev === moduleId ? null : prev));
+  };
 
   const tabs = [
     {
@@ -69,11 +106,11 @@ const Dashboard: React.FC<DashboardProps> = ({ userProfile }) => {
       {/* Welcome Header */}
       <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl p-8 text-white mb-8">
         <div className="flex items-center space-x-4 mb-4">
-          <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
+          <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
             <User className="w-6 h-6" />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold">Welcome back, {userProfile.name}!</h1>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold break-words">Welcome back, {userProfile.name}!</h1>
             <p className="text-blue-100">
               Ready to advance from {userProfile.currentRole} to {userProfile.targetRole}?
             </p>
@@ -98,12 +135,12 @@ const Dashboard: React.FC<DashboardProps> = ({ userProfile }) => {
 
       {/* Navigation Tabs */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 mb-8">
-        <div className="flex space-x-8 px-8 pt-6">
+        <div className="flex space-x-4 sm:space-x-8 px-4 sm:px-8 pt-6 overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center space-x-2 pb-4 border-b-2 transition-colors ${
+              className={`flex items-center space-x-2 pb-4 border-b-2 transition-colors whitespace-nowrap ${
                 activeTab === tab.id
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -119,7 +156,12 @@ const Dashboard: React.FC<DashboardProps> = ({ userProfile }) => {
       {/* Tab Content */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100">
         {activeTab === 'roadmap' && (
-          <RoadmapVisualization userProfile={userProfile} />
+          <RoadmapVisualization
+            userProfile={userProfile}
+            modules={roadmap}
+            onModuleStart={handleModuleStart}
+            onModuleComplete={handleModuleComplete}
+          />
         )}
         
         {activeTab === 'certifications' && (
@@ -127,7 +169,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userProfile }) => {
         )}
         
         {activeTab === 'progress' && (
-          <ProgressAnalytics userProfile={userProfile} />
+          <ProgressAnalytics userProfile={userProfile} modules={roadmap} />
         )}
       </div>
     </div>
